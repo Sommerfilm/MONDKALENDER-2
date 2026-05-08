@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<title>🌙 Moon Calendar Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="astronomy.browser.min.js"></script>
+<script src="moondata.js"></script>
+<style>
+:root {
+  --bg-void:     #0A1122;
+  --bg-deep:     #131E35;
+  --bg-surface:  #1B2B45;
+  --bg-hover:    #223258;
+  --gold-bright: #F2C94C;
+  --gold-mid:    #C9A227;
+  --gold-dim:    #8A6D2A;
+  --silver:      #C0D4F0;
+  --silver-dim:  #7080A0;
+  --moon-blue:   #6AB0E8;
+  --danger:      #E84040;
+  --caution:     #E88040;
+  --good:        #40B070;
+  --neutral:     #4080B0;
+  --fire:        #E8734A;
+  --earth:       #C9A227;
+  --air:         #C490D1;
+  --water:       #4A9B6F;
+  --card-border: rgba(180,210,255,0.16);
+  --card-shadow: 0 6px 40px rgba(0,0,0,0.6), 0 0 60px rgba(80,120,220,0.07);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg-void);
+  color: var(--silver);
+  font-family: 'Inter', sans-serif;
+  font-weight: 300;
+  min-height: 100vh;
+  background-image: radial-gradient(ellipse at 50% 0%, rgba(106,176,232,0.06) 0%, transparent 55%), radial-gradient(ellipse at 80% 80%, rgba(242,201,76,0.03) 0%, transparent 50%);
+}
+
+/* ─── LOADING ─────────────────────────────────────── */
+#loading {
+  position: fixed; inset: 0; background: var(--bg-void);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 999; gap: 1.5rem;
+}
+.loading-moon {
+  width: 64px; height: 64px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #F5E6C8, #C9A44A, #5A3F0F);
+  box-shadow: 0 0 40px rgba(242,201,76,0.5);
+  animation: moonPulse 2s ease-in-out infinite;
+}
+#loading p { font-family: 'Cinzel', serif; color: var(--gold-dim); letter-spacing: 0.2em; font-size: 0.75rem; text-transform: uppercase; }
+
+/* ─── LAYOUT ─────────────────────────────────────── */
+.dashboard {
+  max-width: 1440px; margin: 0 auto;
+  padding: 2rem 1.5rem;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+}
+@media (max-width: 1100px) { .dashboard { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 680px)  { .dashboard { grid-template-columns: 1fr; padding: 1rem; } }
+
+/* ─── CARDS ─────────────────────────────────────── */
+.card {
+  background: var(--bg-deep);
+  border: 1px solid var(--card-border);
+  border-radius: 20px;
+  padding: 1.75rem;
+  box-shadow: var(--card-shadow);
+  transition: border-color 0.3s ease, transform 0.3s ease, box-shadow 0.3s ease;
+  animation: fadeInUp 0.6s ease both;
+}
+.card:hover { border-color: rgba(106,176,232,0.30); transform: translateY(-3px); box-shadow: 0 10px 50px rgba(0,0,0,0.65), 0 0 80px rgba(106,176,232,0.10); }
+.card-moon   { grid-column: 1 / -1; }
+.card-body   { grid-row: span 2; }
+.card-bio    { grid-column: span 2; }
+@media (max-width: 1100px) { .card-bio { grid-column: span 2; } }
+@media (max-width: 680px)  { .card-bio, .card-body { grid-column: 1; grid-row: span 1; } }
+
+.section-label {
+  font-family: 'Cinzel', serif;
+  font-size: 0.65rem; font-weight: 600;
+  letter-spacing: 0.22em; text-transform: uppercase;
+  color: var(--gold-mid); margin-bottom: 1.25rem;
+  display: flex; align-items: center; gap: 0.5rem;
+}
+.section-label::after {
+  content: ''; flex: 1; height: 1px;
+  background: linear-gradient(to right, var(--gold-dim), transparent);
+}
+
+/* ─── MOON PHASE HEADER ──────────────────────────── */
+.moon-header {
+  display: flex; align-items: center; gap: 2.5rem; flex-wrap: wrap;
+}
+.moon-visual {
+  position: relative; width: 140px; height: 140px; flex-shrink: 0;
+  animation: moonGlow 5s ease-in-out infinite;
+}
+@keyframes moonGlow {
+  0%, 100% { filter: drop-shadow(0 0 18px rgba(242,201,76,0.45)) drop-shadow(0 0 40px rgba(242,201,76,0.15)); }
+  50%       { filter: drop-shadow(0 0 28px rgba(242,201,76,0.65)) drop-shadow(0 0 60px rgba(242,201,76,0.25)); }
+}
+#moon-canvas { display: block; }
+.moon-info { flex: 1; min-width: 200px; }
+.phase-name {
+  font-family: 'Cinzel', serif; font-weight: 700;
+  font-size: clamp(1.4rem, 3vw, 2.2rem); color: var(--gold-bright);
+  line-height: 1.1; margin-bottom: 0.3rem;
+}
+.phase-sub { color: var(--silver-dim); font-size: 0.85rem; margin-bottom: 0.75rem; }
+.phase-badges { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; }
+.badge {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  padding: 0.3rem 0.75rem; border-radius: 20px;
+  font-size: 0.72rem; font-weight: 500; letter-spacing: 0.05em; border: 1px solid;
+}
+.badge-phase  { background: rgba(242,201,76,0.08); border-color: rgba(242,201,76,0.25); color: var(--gold-bright); }
+.badge-sign   { background: rgba(184,200,224,0.06); border-color: rgba(184,200,224,0.2); color: var(--silver); }
+.badge-dir    { background: rgba(64,176,112,0.08); border-color: rgba(64,176,112,0.25); color: var(--good); }
+.badge-fire   { background: rgba(232,115,74,0.1); border-color: rgba(232,115,74,0.3); color: var(--fire); }
+.badge-earth  { background: rgba(201,162,39,0.1); border-color: rgba(201,162,39,0.3); color: var(--earth); }
+.badge-air    { background: rgba(196,144,209,0.1); border-color: rgba(196,144,209,0.3); color: var(--air); }
+.badge-water  { background: rgba(74,155,111,0.1); border-color: rgba(74,155,111,0.3); color: var(--water); }
+
+.moon-clock-block { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; min-width: 160px; }
+#live-time {
+  font-family: 'Cinzel', serif; font-size: clamp(1.6rem, 4vw, 2.6rem);
+  color: var(--gold-bright); font-weight: 600; letter-spacing: 0.05em;
+}
+#live-date { color: var(--silver-dim); font-size: 0.8rem; text-align: right; }
+#live-tz   { color: var(--gold-dim); font-size: 0.68rem; letter-spacing: 0.1em; }
+
+.moon-stats { display: flex; gap: 2rem; margin-top: 0.75rem; flex-wrap: wrap; }
+.stat { display: flex; flex-direction: column; gap: 0.15rem; }
+.stat-label { font-size: 0.65rem; color: var(--silver-dim); letter-spacing: 0.1em; text-transform: uppercase; }
+.stat-value { font-family: 'Cinzel', serif; font-size: 1rem; color: var(--gold-bright); }
+
+/* ─── WARNING BANNER ─────────────────────────────── */
+.warning-banner {
+  background: rgba(232,64,64,0.10); border: 1px solid rgba(232,64,64,0.4);
+  border-radius: 10px; padding: 0.75rem 1rem;
+  color: var(--danger); font-size: 0.82rem; font-weight: 500;
+  display: flex; align-items: flex-start; gap: 0.5rem; margin-top: 0.75rem;
+  letter-spacing: 0.02em;
+}
+.warning-banner.good-banner {
+  background: rgba(64,176,112,0.08); border-color: rgba(64,176,112,0.3);
+  color: var(--good);
+}
+.warning-banner.critical-banner {
+  background: rgba(232,64,64,0.16); border: 2px solid rgba(232,64,64,0.6);
+  font-size: 0.88rem; font-weight: 600; padding: 0.9rem 1rem;
+  box-shadow: 0 0 20px rgba(232,64,64,0.15);
+}
+
+/* ─── BODY MAP ───────────────────────────────────── */
+.body-map-container {
+  display: flex; flex-direction: column; align-items: center; gap: 1rem;
+}
+.body-map-info { width: 100%; }
+.sign-title {
+  font-family: 'Cinzel', serif; font-size: 1.2rem; color: var(--gold-bright);
+  margin-bottom: 0.25rem;
+}
+.sign-zone { color: var(--silver-dim); font-size: 0.8rem; margin-bottom: 0.6rem; }
+.body-parts-list {
+  display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.75rem;
+}
+.body-part-tag {
+  padding: 0.2rem 0.6rem; border-radius: 12px;
+  background: rgba(242,201,76,0.08); border: 1px solid rgba(242,201,76,0.18);
+  font-size: 0.72rem; color: var(--gold-mid);
+}
+.body-svg-wrap { position: relative; }
+svg#body-map {
+  width: 120px; display: block; margin: 0 auto;
+}
+.body-zone { fill: rgba(184,200,224,0.07); transition: fill 0.6s ease, filter 0.6s ease; stroke: rgba(184,200,224,0.12); stroke-width: 0.5; }
+.body-zone.active-zone { fill: rgba(242,201,76,0.35); filter: drop-shadow(0 0 6px rgba(242,201,76,0.6)); stroke: rgba(242,201,76,0.5); }
+
+/* ─── LIST STYLES ────────────────────────────────── */
+.rec-list { list-style: none; display: flex; flex-direction: column; gap: 0.4rem; }
+.rec-list li {
+  padding: 0.35rem 0.5rem 0.35rem 1.5rem; position: relative;
+  font-size: 0.82rem; line-height: 1.45; color: var(--silver);
+}
+.rec-list li::before {
+  content: '·'; position: absolute; left: 0.4rem;
+  color: var(--gold-mid); font-size: 1.1rem; top: 0.25rem;
+}
+.rec-list.avoid-list li::before { color: var(--danger); }
+.rec-list.good-list  li::before { color: var(--good); }
+
+.sub-label {
+  font-size: 0.65rem; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--silver-dim); margin: 0.75rem 0 0.3rem;
+}
+
+/* ─── DAY TYPE ────────────────────────────────────── */
+.day-type-badge {
+  display: inline-flex; align-items: center; gap: 0.6rem;
+  padding: 0.5rem 1.1rem; border-radius: 25px;
+  font-family: 'Cinzel', serif; font-size: 1rem; font-weight: 600;
+  border: 1px solid; margin-bottom: 0.75rem;
+}
+
+/* ─── ORGAN CLOCK ────────────────────────────────── */
+.organ-block {
+  background: var(--bg-surface); border-radius: 12px; padding: 1rem;
+  border: 1px solid var(--card-border); margin-top: 0.5rem;
+}
+.organ-time { font-family: 'Cinzel', serif; font-size: 1.3rem; color: var(--gold-bright); }
+.organ-name { font-size: 0.9rem; color: var(--silver); margin: 0.15rem 0; }
+.organ-tip  { font-size: 0.75rem; color: var(--silver-dim); }
+
+/* ─── ASCENDING/DESCENDING ───────────────────────── */
+.dir-block {
+  display: flex; align-items: center; gap: 1rem;
+  background: var(--bg-surface); border-radius: 12px; padding: 1rem;
+  border: 1px solid var(--card-border); margin-bottom: 0.75rem;
+}
+.dir-arrow {
+  font-size: 2.5rem; color: var(--gold-bright);
+  animation: arrowFloat 3s ease-in-out infinite;
+}
+.dir-text .dir-name { font-family: 'Cinzel', serif; font-size: 1rem; color: var(--gold-bright); }
+.dir-text .dir-meta { font-size: 0.75rem; color: var(--silver-dim); margin-top: 0.2rem; }
+.combo-block {
+  background: rgba(242,201,76,0.05); border: 1px solid rgba(242,201,76,0.12);
+  border-radius: 10px; padding: 0.75rem; margin-bottom: 0.75rem;
+}
+.combo-quality { font-family: 'Cinzel', serif; font-size: 0.9rem; color: var(--gold-bright); }
+.combo-note    { font-size: 0.75rem; color: var(--silver-dim); margin-top: 0.2rem; }
+
+/* ─── BIORHYTHM ──────────────────────────────────── */
+.bio-input-row {
+  display: flex; gap: 0.75rem; align-items: center; margin-bottom: 1rem; flex-wrap: wrap;
+}
+.bio-input-row label { font-size: 0.75rem; color: var(--silver-dim); white-space: nowrap; }
+input[type="date"] {
+  background: var(--bg-surface); border: 1px solid var(--card-border);
+  color: var(--silver); border-radius: 8px; padding: 0.4rem 0.75rem;
+  font-family: 'Inter', sans-serif; font-size: 0.82rem;
+  color-scheme: dark;
+}
+input[type="date"]:focus { outline: none; border-color: var(--gold-mid); }
+canvas#bio-chart {
+  width: 100%; height: 160px; border-radius: 10px;
+  background: var(--bg-surface); display: block; margin-bottom: 0.75rem;
+}
+.bio-status-row { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+.bio-status {
+  flex: 1; min-width: 100px; background: var(--bg-surface);
+  border-radius: 10px; padding: 0.75rem; border: 1px solid var(--card-border);
+  text-align: center;
+}
+.bio-status-name  { font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 0.35rem; }
+.bio-status-label {
+  font-family: 'Cinzel', serif; font-size: 0.9rem; font-weight: 600;
+  padding: 0.2rem 0.6rem; border-radius: 12px; display: inline-block;
+}
+.bio-status-val { font-size: 0.75rem; color: var(--silver-dim); margin-top: 0.25rem; }
+.bio-tip { font-size: 0.75rem; color: var(--silver-dim); margin-top: 0.3rem; line-height: 1.4; }
+
+/* ─── NUTRITION ──────────────────────────────────── */
+.food-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.4rem 0 0.75rem; }
+.food-chip {
+  padding: 0.22rem 0.6rem; border-radius: 12px;
+  background: rgba(184,200,224,0.06); border: 1px solid rgba(184,200,224,0.15);
+  font-size: 0.72rem; color: var(--silver);
+}
+
+/* ─── INFO BLOCKS ────────────────────────────────── */
+.info-block {
+  background: var(--bg-surface); border-radius: 10px; padding: 0.75rem;
+  border: 1px solid var(--card-border); margin-top: 0.5rem;
+}
+.info-block-title { font-size: 0.75rem; font-weight: 500; color: var(--gold-mid); margin-bottom: 0.35rem; }
+.info-block-body  { font-size: 0.78rem; color: var(--silver-dim); line-height: 1.5; }
+
+/* ─── SURGERY BLOCK ──────────────────────────────── */
+.surgery-block {
+  border-radius: 10px; padding: 0.75rem 1rem;
+  border: 1px solid; margin-bottom: 0.5rem;
+}
+.surgery-block.favorable   { background: rgba(64,176,112,0.07); border-color: rgba(64,176,112,0.3); }
+.surgery-block.avoid       { background: rgba(232,128,64,0.07); border-color: rgba(232,128,64,0.3); }
+.surgery-block.very-bad    { background: rgba(232,64,64,0.07);  border-color: rgba(232,64,64,0.4);  }
+.surgery-title { font-family: 'Cinzel', serif; font-size: 0.85rem; margin-bottom: 0.25rem; }
+.surgery-title.favorable { color: var(--good); }
+.surgery-title.avoid     { color: var(--caution); }
+.surgery-title.very-bad  { color: var(--danger); }
+.surgery-detail { font-size: 0.75rem; color: var(--silver-dim); line-height: 1.4; }
+
+/* ─── ANIMATIONS ─────────────────────────────────── */
+@keyframes moonPulse {
+  0%, 100% { box-shadow: 0 0 50px rgba(242,201,76,0.45), 0 0 100px rgba(242,201,76,0.12); }
+  50%       { box-shadow: 0 0 70px rgba(242,201,76,0.65), 0 0 130px rgba(242,201,76,0.22); }
+}
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes arrowFloat {
+  0%, 100% { transform: translateY(0); }
+  50%       { transform: translateY(-5px); }
+}
+.card:nth-child(2)  { animation-delay: 0.05s; }
+.card:nth-child(3)  { animation-delay: 0.10s; }
+.card:nth-child(4)  { animation-delay: 0.15s; }
+.card:nth-child(5)  { animation-delay: 0.20s; }
+.card:nth-child(6)  { animation-delay: 0.25s; }
+.card:nth-child(7)  { animation-delay: 0.30s; }
+.card:nth-child(8)  { animation-delay: 0.35s; }
+.card:nth-child(9)  { animation-delay: 0.40s; }
+.card:nth-child(10) { animation-delay: 0.45s; }
+
+/* ─── GLOBAL DATE BAR ────────────────────────────────── */
+.date-bar {
+  position: sticky; top: 0; z-index: 50;
+  background: linear-gradient(to bottom, var(--bg-surface), var(--bg-deep));
+  border-bottom: 1px solid rgba(242,201,76,0.30);
+  padding: 1rem 1.5rem;
+  display: flex; align-items: center; gap: 0.85rem;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 2px 20px rgba(0,0,0,0.4);
+}
+.date-bar-label {
+  font-family: 'Cinzel', serif; font-size: 0.68rem;
+  letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold-mid);
+}
+#global-date-input {
+  background: var(--bg-void);
+  border: 1px solid var(--gold-dim);
+  color: var(--gold-bright);
+  border-radius: 8px;
+  padding: 0.4rem 0.75rem;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  color-scheme: dark;
+}
+#global-date-input:hover, #global-date-input:focus {
+  border-color: var(--gold-mid);
+  box-shadow: 0 0 0 2px rgba(242,201,76,0.12);
+  outline: none;
+}
+.btn-secondary { background: none; border: 1px solid var(--gold-mid); color: var(--gold-mid); border-radius: 8px; padding: 0.4rem 0.9rem; font-family: 'Inter', sans-serif; font-size: 0.78rem; cursor: pointer; transition: border-color 0.2s, color 0.2s, background 0.2s; }
+.btn-secondary:hover { border-color: var(--gold-bright); color: var(--gold-bright); background: rgba(242,201,76,0.06); }
+.date-bar-viewing {
+  margin-left: auto; font-size: 0.75rem; color: var(--gold-mid);
+  font-family: 'Cinzel', serif; letter-spacing: 0.1em;
+}
+
+/* ─── WEEKLY PREVIEW ─────────────────────────────────── */
+.card-week { grid-column: 1 / -1; }
+.week-row { display: flex; gap: 0.65rem; overflow-x: auto; padding-bottom: 0.35rem; }
+.week-row::-webkit-scrollbar { height: 4px; }
+.week-row::-webkit-scrollbar-thumb { background: var(--gold-dim); border-radius: 2px; }
+.week-day { flex: 1; min-width: 115px; background: var(--bg-void); border-radius: 14px; padding: 0.9rem 0.65rem 0.75rem; border: 1px solid rgba(180,210,255,0.10); text-align: center; transition: border-color 0.25s, transform 0.25s; cursor: default; }
+.week-day:hover { border-color: rgba(106,176,232,0.28); transform: translateY(-2px); }
+.week-day.today { border-color: var(--gold-mid); background: rgba(201,162,39,0.07); box-shadow: 0 0 20px rgba(242,201,76,0.08); }
+.week-today-tag { font-family: 'Cinzel', serif; font-size: 0.58rem; color: var(--gold-mid); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 0.2rem; }
+.week-day-name { font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--silver-dim); }
+.week-day-date { font-size: 0.7rem; color: var(--silver-dim); margin-bottom: 0.5rem; }
+.week-day-emoji { font-size: 2rem; margin-bottom: 0.35rem; line-height: 1; }
+.week-sign { font-size: 0.74rem; color: var(--silver); margin-bottom: 0.3rem; }
+.week-illum { font-size: 0.68rem; color: var(--silver-dim); display: flex; align-items: center; justify-content: center; gap: 0.3rem; }
+.week-element-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.week-phase-label { font-size: 0.62rem; color: var(--gold-dim); margin-top: 0.25rem; letter-spacing: 0.05em; }
+
+/* ─── SCROLLBAR ──────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg-void); }
+::-webkit-scrollbar-thumb { background: var(--gold-dim); border-radius: 3px; }
+
+/* ─── REFRESH BUTTON ─────────────────────────────── */
+#refresh-btn {
+  position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 100;
+  background: var(--bg-surface); border: 1px solid var(--gold-mid);
+  color: var(--gold-mid); border-radius: 50%; width: 46px; height: 46px;
+  cursor: pointer; font-size: 1.1rem; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.6), 0 0 16px rgba(242,201,76,0.08); transition: border-color 0.2s, color 0.2s, transform 0.3s;
+}
+#refresh-btn:hover { border-color: var(--gold-bright); color: var(--gold-bright); transform: rotate(180deg); }
+</style>
+</head>
+<body>
+
+<button id="refresh-btn" title="Refresh calculations" onclick="location.reload()">↻</button>
+
+<div class="date-bar">
+  <span class="date-bar-label">Viewing date</span>
+  <input type="date" id="global-date-input">
+  <button class="btn-secondary" id="global-today-btn">Today</button>
+  <span class="date-bar-viewing" id="date-bar-viewing"></span>
+</div>
+
+<div id="loading">
+  <div class="loading-moon"></div>
+  <p>Calculating the sky…</p>
+</div>
+
+<div class="dashboard" id="dashboard" style="display:none">
+
+  <!-- ① MOON PHASE HEADER -->
+  <div class="card card-moon">
+    <div class="section-label">Moon Dashboard</div>
+    <div class="moon-header">
+      <div class="moon-visual">
+        <canvas id="moon-canvas" width="140" height="140"></canvas>
+      </div>
+      <div class="moon-info">
+        <div class="phase-name" id="phase-name">—</div>
+        <div class="phase-sub" id="phase-sub">—</div>
+        <div class="phase-badges" id="phase-badges"></div>
+        <div class="moon-stats" id="moon-stats"></div>
+      </div>
+      <div class="moon-clock-block">
+        <div id="live-time">—</div>
+        <div id="live-date">—</div>
+        <div id="live-tz">CET / CEST</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ② ZODIAC BODY MAP -->
+  <div class="card card-body">
+    <div class="section-label">Zodiac Body Map</div>
+    <div class="body-map-container">
+      <div class="body-map-info" id="body-map-info"></div>
+      <div class="body-svg-wrap">
+        <svg id="body-map" viewBox="0 0 80 220" xmlns="http://www.w3.org/2000/svg">
+          <!-- Head -->
+          <g id="zone-aries" class="body-zone"><ellipse cx="40" cy="16" rx="13" ry="14"/></g>
+          <!-- Neck/Throat -->
+          <g id="zone-taurus" class="body-zone"><rect x="33" y="28" width="14" height="10" rx="3"/></g>
+          <!-- Shoulders & Arms -->
+          <g id="zone-gemini" class="body-zone">
+            <rect x="10" y="38" width="18" height="8" rx="3"/>
+            <rect x="10" y="46" width="7" height="28" rx="3"/>
+            <rect x="52" y="38" width="18" height="8" rx="3"/>
+            <rect x="63" y="46" width="7" height="28" rx="3"/>
+          </g>
+          <!-- Chest -->
+          <g id="zone-cancer" class="body-zone"><rect x="26" y="38" width="28" height="16" rx="3"/></g>
+          <!-- Heart/Upper back -->
+          <g id="zone-leo" class="body-zone"><rect x="28" y="54" width="24" height="12" rx="3"/></g>
+          <!-- Abdomen/Digestive -->
+          <g id="zone-virgo" class="body-zone"><rect x="28" y="66" width="24" height="16" rx="3"/></g>
+          <!-- Hips/Kidney -->
+          <g id="zone-libra" class="body-zone"><rect x="24" y="82" width="32" height="12" rx="3"/></g>
+          <!-- Reproductive -->
+          <g id="zone-scorpio" class="body-zone"><rect x="28" y="94" width="24" height="10" rx="3"/></g>
+          <!-- Thighs -->
+          <g id="zone-sagittarius" class="body-zone">
+            <rect x="25" y="104" width="12" height="28" rx="3"/>
+            <rect x="43" y="104" width="12" height="28" rx="3"/>
+          </g>
+          <!-- Knees -->
+          <g id="zone-capricorn" class="body-zone">
+            <rect x="25" y="132" width="12" height="10" rx="3"/>
+            <rect x="43" y="132" width="12" height="10" rx="3"/>
+          </g>
+          <!-- Lower legs/Calves -->
+          <g id="zone-aquarius" class="body-zone">
+            <rect x="26" y="142" width="10" height="26" rx="3"/>
+            <rect x="44" y="142" width="10" height="26" rx="3"/>
+          </g>
+          <!-- Feet -->
+          <g id="zone-pisces" class="body-zone">
+            <rect x="23" y="168" width="16" height="8" rx="3"/>
+            <rect x="41" y="168" width="16" height="8" rx="3"/>
+          </g>
+          <!-- Hands -->
+          <g class="body-zone" style="opacity:0.4">
+            <rect x="8" y="74" width="9" height="9" rx="2"/>
+            <rect x="63" y="74" width="9" height="9" rx="2"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- ③ DAY TYPE -->
+  <div class="card">
+    <div class="section-label">Day Type</div>
+    <div id="day-type-content"></div>
+  </div>
+
+  <!-- ④ HEALTH -->
+  <div class="card">
+    <div class="section-label">Health & Body</div>
+    <div id="health-content"></div>
+  </div>
+
+  <!-- ⑤ ORGAN CLOCK -->
+  <div class="card">
+    <div class="section-label">Organ Clock</div>
+    <div id="organ-content"></div>
+  </div>
+
+  <!-- ⑥ GARDEN -->
+  <div class="card">
+    <div class="section-label">Garden</div>
+    <div id="garden-content"></div>
+  </div>
+
+  <!-- ⑦ HOUSEHOLD -->
+  <div class="card">
+    <div class="section-label">Household</div>
+    <div id="household-content"></div>
+  </div>
+
+  <!-- ⑧ ASCENDING / DESCENDING -->
+  <div class="card">
+    <div class="section-label">Ascending · Descending</div>
+    <div id="direction-content"></div>
+  </div>
+
+  <!-- ⑨ BIORHYTHM -->
+  <div class="card card-bio">
+    <div class="section-label">Personal Biorhythm</div>
+    <div class="bio-input-row">
+      <label for="birth-input">Your birth date:</label>
+      <input type="date" id="birth-input">
+    </div>
+    <canvas id="bio-chart" width="800" height="320"></canvas>
+    <div class="bio-status-row" id="bio-status-row"></div>
+    <div id="bio-tip" class="bio-tip" style="margin-top:0.5rem"></div>
+  </div>
+
+  <!-- ⑩ NUTRITION -->
+  <div class="card">
+    <div class="section-label">Nutrition</div>
+    <div id="nutrition-content"></div>
+  </div>
+
+  <!-- ⑪ WEEKLY PREVIEW -->
+  <div class="card card-week">
+    <div class="section-label">7-Day Moon Preview</div>
+    <div id="week-preview-content"></div>
+  </div>
+
+</div>
+
+<script>
+// ─── GLOBALS ──────────────────────────────────────────────────
+let D = null;
+let moonState = null;
+let selectedDate = new Date();
+
+const ELEMENT_TO_DAYTYPE = { fire: 'fruit', earth: 'root', air: 'flower', water: 'leaf' };
+
+function toDateString(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function isToday(d) {
+  return toDateString(d) === toDateString(new Date());
+}
+
+function setSelectedDate(date) {
+  selectedDate = date;
+  moonState = calcMoonState(date);
+  updateDateBarViewing();
+  renderAll();
+}
+
+function updateDateBarViewing() {
+  const el = document.getElementById('date-bar-viewing');
+  if (!el) return;
+  el.textContent = isToday(selectedDate) ? '' : 'Historical view';
+}
+
+// ─── BOOT (data loaded via <script src="moondata.js">) ────────
+window.addEventListener('DOMContentLoaded', () => {
+  const errEl = document.querySelector('#loading p');
+  try {
+    if (typeof Astronomy === 'undefined') {
+      errEl.textContent = 'Error: astronomy.browser.min.js not found. Make sure it is in the same folder as dashboard.html.';
+      return;
+    }
+    if (!window.MOONDATA) {
+      errEl.textContent = 'Error: moondata.js not found. Make sure dashboard.html and moondata.js are in the same folder.';
+      return;
+    }
+    D = window.MOONDATA;
+
+    // Init date picker
+    const globalInput = document.getElementById('global-date-input');
+    globalInput.value = toDateString(selectedDate);
+    globalInput.addEventListener('change', () => {
+      if (!globalInput.value) return;
+      setSelectedDate(new Date(globalInput.value + 'T12:00:00'));
+    });
+    document.getElementById('global-today-btn').addEventListener('click', () => {
+      const today = new Date();
+      globalInput.value = toDateString(today);
+      setSelectedDate(today);
+    });
+
+    moonState = calcMoonState(selectedDate);
+    renderAll();
+    startClock();
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('dashboard').style.display = 'grid';
+    loadBiorhythm();
+  } catch (e) {
+    errEl.style.color = '#E84040';
+    errEl.style.fontSize = '0.9rem';
+    errEl.textContent = 'Error: ' + e.message + ' | Stack: ' + (e.stack || '').split('\n')[1];
+    console.error('Dashboard init error:', e);
+  }
+});
+
+// ─── ASTRONOMICAL CALCULATIONS ───────────────────────────────
+function calcMoonState(date) {
+  // Moon phase angle: 0=New, 90=1st Qtr, 180=Full, 270=3rd Qtr
+  const phaseAngle = Astronomy.MoonPhase(date);
+  const illum = Astronomy.Illumination('Moon', date);
+  const phaseFraction = illum.phase_fraction; // 0–1
+
+  // Phase category
+  let phase;
+  if (phaseAngle < 15 || phaseAngle >= 345) phase = 'new';
+  else if (phaseAngle < 175) phase = 'waxing';
+  else if (phaseAngle < 195) phase = 'full';
+  else phase = 'waning';
+
+  // Zodiac sign from ecliptic longitude
+  const moonEcl = Astronomy.EclipticGeoMoon(date);
+  const lon = ((moonEcl.lon % 360) + 360) % 360;
+  const signIdx = Math.floor(lon / 30);
+  const signKey = D.zodiacOrder[signIdx];
+
+  // Ascending / Descending via declination comparison
+  const earlier = Astronomy.GeoMoon(new Date(date.getTime() - 12 * 3600 * 1000));
+  const now     = Astronomy.GeoMoon(date);
+  const direction = now.dec > earlier.dec ? 'ascending' : 'descending';
+
+  // Days to next full and new moon
+  const nextFull = Astronomy.SearchMoonPhase(180, date, 35);
+  const nextNew  = Astronomy.SearchMoonPhase(0,   date, 35);
+  const daysToFull = nextFull ? ((nextFull.date - date) / 86400000).toFixed(1) : '—';
+  const daysToNew  = nextNew  ? ((nextNew.date  - date) / 86400000).toFixed(1) : '—';
+
+  const element = D.zodiac[signKey].element;
+  const combo   = phase === 'new' ? 'waning' : phase; // new uses waning energy for combo
+  const comboKey = `${combo === 'full' ? 'waxing' : combo}_${direction}`;
+
+  return { phase, phaseAngle, phaseFraction, signKey, direction, element, daysToFull, daysToNew, comboKey };
+}
+
+// ─── RENDER ALL ───────────────────────────────────────────────
+function renderAll() {
+  renderMoonHeader();
+  renderBodyMap();
+  renderDayType();
+  renderHealth();
+  renderOrganClock();
+  renderGarden();
+  renderHousehold();
+  renderDirection();
+  renderNutrition();
+  renderWeekPreview();
+}
+
+// ─── MOON PHASE CANVAS RENDERER ──────────────────────────────
+function drawMoonCanvas(phaseAngle, canvasEl, size) {
+  const canvas = canvasEl || document.getElementById('moon-canvas');
+  size = size || 140;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.style.width  = size + 'px';
+  canvas.style.height = size + 'px';
+  canvas.width  = size * dpr;
+  canvas.height = size * dpr;
+
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  const cx = size / 2, cy = size / 2;
+  const r  = size / 2 - 5;
+
+  const phase = ((phaseAngle % 360) + 360) % 360;
+  ctx.clearRect(0, 0, size, size);
+
+  // Moon surface texture gradient (warm golden, lit from upper-left)
+  const moonGrad = ctx.createRadialGradient(cx - r * 0.28, cy - r * 0.32, r * 0.04, cx, cy, r);
+  moonGrad.addColorStop(0,    '#FFFBEE');
+  moonGrad.addColorStop(0.25, '#F5E6B0');
+  moonGrad.addColorStop(0.55, '#D4A840');
+  moonGrad.addColorStop(0.8,  '#9A7020');
+  moonGrad.addColorStop(1,    '#5A3C08');
+
+  const DARK = '#08101e';
+
+  // Dark disc (always drawn — shows through on dark side)
+  ctx.fillStyle = DARK;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, 2 * Math.PI);
+  ctx.fill();
+
+  // For new moon: faint outline ring only
+  if (phase < 2 || phase > 358) {
+    ctx.strokeStyle = 'rgba(90,110,160,0.25)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, 2 * Math.PI);
+    ctx.stroke();
+    return;
+  }
+
+  // Clip to circle, then draw the lit crescent/gibbous shape
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, 2 * Math.PI);
+  ctx.clip();
+
+  ctx.fillStyle = moonGrad;
+  ctx.beginPath();
+
+  if (phase <= 180) {
+    // WAXING — lit on right side
+    // litFraction: 0 (new) → 1 (full)
+    const termX = r * Math.cos(Math.PI * phase / 180);
+    // Right outer arc: top → clockwise → bottom
+    ctx.arc(cx, cy, r, -Math.PI / 2, Math.PI / 2, false);
+    // Return arc via terminator ellipse:
+    // crescent (termX≥0): right side of ellipse (anticlockwise=true) → shrinks lit area
+    // gibbous  (termX<0): left side of ellipse  (anticlockwise=false) → expands lit area
+    ctx.ellipse(cx, cy, Math.max(Math.abs(termX), 1), r, 0, Math.PI / 2, -Math.PI / 2, termX >= 0);
+  } else {
+    // WANING — lit on left side
+    // litFraction: 1 (full) → 0 (new)
+    const termX = r * Math.cos(Math.PI * (360 - phase) / 180);
+    // Left outer arc: top → counterclockwise → bottom
+    ctx.arc(cx, cy, r, -Math.PI / 2, Math.PI / 2, true);
+    // crescent (termX≥0): left side of ellipse  (anticlockwise=false)
+    // gibbous  (termX<0): right side of ellipse (anticlockwise=true)
+    ctx.ellipse(cx, cy, Math.max(Math.abs(termX), 1), r, 0, Math.PI / 2, -Math.PI / 2, termX < 0);
+  }
+
+  ctx.closePath();
+  ctx.fill();
+
+  // Subtle crater texture (3 faint circles)
+  ctx.globalAlpha = 0.07;
+  ctx.fillStyle = '#3A2800';
+  [[cx + r*0.15, cy - r*0.2, r*0.12], [cx - r*0.1, cy + r*0.25, r*0.08], [cx + r*0.3, cy + r*0.1, r*0.06]].forEach(([x, y, cr]) => {
+    ctx.beginPath(); ctx.arc(x, y, cr, 0, 2 * Math.PI); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  ctx.restore();
+
+  // Rim glow
+  ctx.strokeStyle = 'rgba(242,201,76,0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, 2 * Math.PI);
+  ctx.stroke();
+}
+
+// ─── 1. MOON HEADER ───────────────────────────────────────────
+function renderMoonHeader() {
+  const s = moonState;
+  const pd = D.moonPhaseData[s.phase];
+  const zd = D.zodiac[s.signKey];
+  const dir = D.directionData[s.direction];
+  const dtEl = D.elementDayType[s.element];
+
+  document.getElementById('phase-name').textContent = pd.name;
+  document.getElementById('phase-sub').textContent  = pd.energy;
+
+  drawMoonCanvas(s.phaseAngle);
+
+  const elClass = { fire:'badge-fire', earth:'badge-earth', air:'badge-air', water:'badge-water' }[s.element];
+  document.getElementById('phase-badges').innerHTML =
+    `<span class="badge badge-phase">${pd.symbol} ${pd.name}</span>` +
+    `<span class="badge badge-sign">${zd.symbol} ${zd.name}</span>` +
+    `<span class="badge badge-dir">${s.direction === 'ascending' ? '↑' : '↓'} ${dir.name}</span>` +
+    `<span class="badge ${elClass}">${dtEl.name}</span>`;
+
+  document.getElementById('moon-stats').innerHTML =
+    `<div class="stat"><span class="stat-label">Illuminated</span><span class="stat-value">${Math.round(s.phaseFraction * 100)}%</span></div>` +
+    `<div class="stat"><span class="stat-label">Days to Full</span><span class="stat-value">${s.daysToFull}</span></div>` +
+    `<div class="stat"><span class="stat-label">Days to New</span><span class="stat-value">${s.daysToNew}</span></div>` +
+    `<div class="stat"><span class="stat-label">Moon in</span><span class="stat-value">${zd.symbol} ${zd.name}</span></div>`;
+}
+
+// ─── 2. BODY MAP ──────────────────────────────────────────────
+function renderBodyMap() {
+  const s = moonState;
+  const zd = D.zodiac[s.signKey];
+
+  document.querySelectorAll('.body-zone').forEach(el => el.classList.remove('active-zone'));
+  const zone = document.getElementById('zone-' + s.signKey);
+  if (zone) zone.classList.add('active-zone');
+
+  const surgAvoid = D.surgeryAvoid[s.signKey];
+  document.getElementById('body-map-info').innerHTML =
+    `<div class="sign-title">${zd.symbol} ${zd.name}</div>` +
+    `<div class="sign-zone">${zd.bodyZone}</div>` +
+    `<div class="body-parts-list">${zd.bodyParts.map(p => `<span class="body-part-tag">${p}</span>`).join('')}</div>` +
+    `<div class="info-block"><div class="info-block-title">Today's Health Tip</div><div class="info-block-body">${zd.healthTips}</div></div>` +
+    `<div class="warning-banner" style="margin-top:0.6rem"><span>⚠</span><span>Surgery caution: ${surgAvoid}</span></div>` +
+    (zd.note ? `<div class="info-block" style="margin-top:0.5rem; border-color:rgba(232,201,76,0.2)"><div class="info-block-title" style="color:var(--gold-mid)">Note</div><div class="info-block-body">${zd.note}</div></div>` : '');
+}
+
+// ─── 3. DAY TYPE ──────────────────────────────────────────────
+function renderDayType() {
+  const s = moonState;
+  const dtEl = D.elementDayType[s.element];
+  const dtData = D.dayTypeData[s.element];
+  const colorMap = { fire: 'var(--fire)', earth: 'var(--earth)', air: 'var(--air)', water: 'var(--water)' };
+  const col = colorMap[s.element];
+
+  let html = `<div class="day-type-badge" style="color:${col}; border-color:${col}; background:${col}18">
+    ${dtEl.name}
+    <span style="font-size:0.7rem; font-weight:300; color:var(--silver-dim)">${dtEl.coreEnergy}</span>
+  </div>`;
+
+  if (dtData.warnings.length) {
+    dtData.warnings.forEach(w => {
+      const isGood = s.element === 'water';
+      const isCritical = s.element === 'air';
+      html += `<div class="warning-banner${isGood ? ' good-banner' : isCritical ? ' critical-banner' : ''}"><span>${isGood ? '💧' : '⚠'}</span><span>${w}</span></div>`;
+    });
+  }
+
+  html += `<div class="sub-label">Garden — best today</div>`;
+  html += `<ul class="rec-list good-list">${dtData.gardenBestFor.map(a => `<li>${a}</li>`).join('')}</ul>`;
+
+  if (dtData.gardenAvoid.length) {
+    html += `<div class="sub-label">Avoid in garden</div>`;
+    html += `<ul class="rec-list avoid-list">${dtData.gardenAvoid.map(a => `<li>${a}</li>`).join('')}</ul>`;
+  }
+
+  html += `<div class="sub-label">Personal energy</div>`;
+  html += `<ul class="rec-list">${dtData.personalBestFor.map(a => `<li>${a}</li>`).join('')}</ul>`;
+
+  html += `<div class="sub-label">Plants for today</div>`;
+  html += `<div class="body-parts-list">${dtData.plants.slice(0,10).map(p => `<span class="body-part-tag">${p}</span>`).join('')}</div>`;
+
+  document.getElementById('day-type-content').innerHTML = html;
+}
+
+// ─── 4. HEALTH ────────────────────────────────────────────────
+function renderHealth() {
+  const s = moonState;
+  const pd = D.moonPhaseData[s.phase];
+  const hd = D.healthData;
+
+  // Surgery rating
+  const ratingMap = {
+    'favorable':       { cls: 'favorable', label: '✓ Favorable for Surgery', detail: 'Waning moon — lower bleeding risk, faster healing, fewer complications.' },
+    'avoid':           { cls: 'avoid',     label: '⚠ Caution — Avoid Elective Surgery', detail: 'Waxing moon increases bleeding risk and slows healing.' },
+    'worst':           { cls: 'very-bad',  label: '✗ Worst Time for Surgery', detail: 'Full Moon — highest bleeding risk. Delay if possible.' },
+    'very_unfavorable':{ cls: 'very-bad',  label: '✗ Very Unfavorable for Surgery', detail: 'New Moon — avoid all elective procedures if possible.' },
+  };
+  const rat = ratingMap[pd.surgeryRating];
+
+  let html = `<div class="surgery-block ${rat.cls}"><div class="surgery-title ${rat.cls}">${rat.label}</div><div class="surgery-detail">${rat.detail}<br><em>Avoid sign for operation: ${D.surgeryAvoid[s.signKey]}</em></div></div>`;
+
+  // Hair & Nails
+  html += `<div class="sub-label">Hair & Beauty</div>`;
+  const hairRec = s.phase === 'waxing' ? 'Cut for faster growth / more volume' : s.phase === 'waning' ? 'Cut for slower growth and durability' : s.phase === 'full' ? 'Harvest herbs at peak potency' : 'Rest the scalp';
+  html += `<ul class="rec-list"><li>${hairRec}</li>`;
+  if (s.signKey === 'leo') html += `<li>Leo day — ideal for hair shine and color treatments</li>`;
+  if (s.signKey === 'capricorn' && s.phase === 'waxing') html += `<li>Waxing in Capricorn — cut for strength and thickness</li>`;
+  html += `<li>Nails: cut during waxing moon for stronger growth (avoid Pisces days)</li>`;
+  html += `<li>Skincare: ${s.phase === 'waxing' ? 'creams absorb deeply today' : 'deep cleansing masks most effective'}</li></ul>`;
+
+  // Supplements
+  html += `<div class="sub-label">Vitamins & Supplements</div>`;
+  const supRec = { waxing: 'Excellent — highest absorption. Take now.', full: 'Maximum absorption — all nutrients work at full strength.', waning: 'Lower absorption — substances exit more quickly.', new: 'Minimal absorption — save high-value supplements for waxing phase.' };
+  html += `<ul class="rec-list"><li>${supRec[s.phase]}</li>`;
+  if (['taurus','virgo','capricorn'].includes(s.signKey)) html += `<li>Earth/Root day — best for mineral absorption (calcium, iron, magnesium)</li>`;
+  html += `</ul>`;
+
+  // Lymph drainage tip
+  if (['gemini','libra','aquarius'].includes(s.signKey)) {
+    const lymphGood = s.phase === 'waning';
+    html += `<div class="warning-banner${lymphGood ? ' good-banner' : ''}"><span>${lymphGood ? '✓' : '⚠'}</span><span>Lymph drainage: ${lymphGood ? 'Excellent today — Air sign + waning moon is ideal.' : 'CAUTION: Waxing moon in Air sign can cause lymph congestion. Better on waning moon.'}</span></div>`;
+  }
+
+  document.getElementById('health-content').innerHTML = html;
+}
+
+// ─── 5. ORGAN CLOCK ───────────────────────────────────────────
+function renderOrganClock() {
+  updateOrganClock();
+  setInterval(updateOrganClock, 60000);
+}
+
+function updateOrganClock() {
+  const now = new Date();
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const h = parseInt(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: 'numeric', hour12: false }).format(now)) % 24;
+  const m = parseInt(new Intl.DateTimeFormat('en-GB', { timeZone: tz, minute: 'numeric' }).format(now));
+  const frac = h + m / 60;
+
+  const organs = D.organClock;
+  let current = null;
+  for (const o of organs) {
+    let s = o.start, e = o.end;
+    if (e <= s) e += 24;
+    let hh = frac < s ? frac + 24 : frac;
+    if (hh >= s && hh < e) { current = o; break; }
+  }
+  if (!current) current = organs[0];
+
+  const pad = n => String(n).padStart(2,'0');
+  let html = `<div class="organ-block">`;
+  html += `<div class="organ-time">${pad(current.start)}:00 – ${pad(current.end === 25 ? 1 : current.end)}:00</div>`;
+  html += `<div class="organ-name">${current.organ}</div>`;
+  html += `<div class="organ-tip">${current.support}</div>`;
+  html += `</div>`;
+
+  html += `<div class="sub-label" style="margin-top:0.75rem">Full daily cycle</div>`;
+  html += `<ul class="rec-list" style="font-size:0.75rem">`;
+  for (const o of organs) {
+    const active = o === current;
+    html += `<li style="${active ? 'color:var(--gold-bright);' : ''}">${pad(o.start)}–${pad(o.end > 24 ? o.end - 24 : o.end)} ${o.organ}${active ? ' ◀' : ''}</li>`;
+  }
+  html += `</ul>`;
+
+  document.getElementById('organ-content').innerHTML = html;
+}
+
+// ─── 6. GARDEN ────────────────────────────────────────────────
+function renderGarden() {
+  const s = moonState;
+  const gd = D.gardenData;
+  const dtData = D.dayTypeData[s.element];
+
+  const waterStatus = gd.watering[ELEMENT_TO_DAYTYPE[s.element]];
+
+  let html = '';
+  if (s.element === 'air') {
+    html += `<div class="warning-banner critical-banner"><span>⚠</span><span>${waterStatus.note}</span></div>`;
+  } else if (s.element === 'water') {
+    html += `<div class="warning-banner good-banner"><span>💧</span><span>${waterStatus.note}</span></div>`;
+  } else {
+    html += `<div class="info-block"><div class="info-block-title">Watering</div><div class="info-block-body">${waterStatus.status} — ${waterStatus.note}</div></div>`;
+  }
+
+  // Virgo special
+  if (s.signKey === 'virgo') {
+    html += `<div class="warning-banner good-banner" style="margin-top:0.5rem"><span>★</span><span>Virgo — Universal Workday: Ideal for all transplanting, repotting, sowing, and dividing plants. (Exception: do NOT sow lettuce in Virgo.)</span></div>`;
+  }
+
+  // Cancer planting note
+  if (s.signKey === 'cancer') {
+    html += `<div class="warning-banner good-banner" style="margin-top:0.5rem"><span>★</span><span>Cancer — Best sign for all planting work.</span></div>`;
+  }
+
+  html += `<div class="sub-label">Best garden activities today</div>`;
+  html += `<ul class="rec-list good-list">${dtData.gardenBestFor.map(a => `<li>${a}</li>`).join('')}</ul>`;
+
+  html += `<div class="sub-label">Pest control timing</div>`;
+  html += `<ul class="rec-list">${gd.pestControl.map(p => `<li><strong style="color:var(--silver)">${p.pest}:</strong> ${p.timing}, ${p.sign}</li>`).join('')}</ul>`;
+
+  html += `<div class="sub-label">Pruning guide</div>`;
+  html += `<ul class="rec-list"><li>Structural: ${gd.pruning.structural}</li><li>Rejuvenation: ${gd.pruning.rejuvenation}</li><li>Fruit trees: ${gd.pruning.fruitTrees}</li><li style="color:var(--danger)">${gd.pruning.avoid}</li></ul>`;
+
+  document.getElementById('garden-content').innerHTML = html;
+}
+
+// ─── 7. HOUSEHOLD ─────────────────────────────────────────────
+function renderHousehold() {
+  const s = moonState;
+  const hh = D.householdData;
+
+  const cookingRec = hh.cooking[s.phase] || hh.cooking.waning;
+  const cleaningRec = s.phase === 'waning' ? 'Excellent for deep cleaning — letting-go energy is active.' : 'Less effective; save deep cleaning for the waning phase.';
+
+  let html = `<div class="info-block"><div class="info-block-title">Cooking today</div><div class="info-block-body">${cookingRec}</div></div>`;
+
+  html += `<div class="sub-label">Cleaning</div>`;
+  html += `<ul class="rec-list"><li>${cleaningRec}</li>`;
+  if (s.phase === 'waning') html += `<li>Best signs for cleaning: Virgo (thorough), Capricorn (lasting), Libra (harmonious)</li>`;
+  html += `</ul>`;
+
+  html += `<div class="sub-label">Laundry</div>`;
+  const laundrySign = hh.laundry.bestSigns[s.signKey];
+  html += `<ul class="rec-list"><li>Stains: ${s.phase === 'waning' ? 'come out most easily today (waning moon)' : 'harder to remove; try waning moon'}</li>`;
+  if (laundrySign) html += `<li>${D.zodiac[s.signKey].name}: ${laundrySign}</li>`;
+  html += `<li>Ironing: ${s.phase === 'waning' ? 'waning moon — less effort, creases set better' : 'acceptable'}</li></ul>`;
+
+  html += `<div class="sub-label">Decluttering & Buying</div>`;
+  html += `<ul class="rec-list">`;
+  html += s.phase === 'waning' || s.phase === 'new'
+    ? `<li style="color:var(--good)">Good time to declutter — natural letting-go energy</li>`
+    : `<li style="color:var(--caution)">Avoid decluttering today — waxing energy makes you want to keep everything</li>`;
+  html += `<li>Buying clothes: ${s.phase === 'waxing' ? 'good — drawn to things that suit you' : 'practical purchases; focus on durability'}</li>`;
+  html += `</ul>`;
+
+  html += `<div class="sub-label">Renovation tip</div>`;
+  const renov = s.phase === 'waxing' ? 'Painting — paint goes on evenly, dries to vibrant color' : 'Varnishing, wallpapering, tiling — waning moon ensures lasting results';
+  html += `<ul class="rec-list"><li>${renov}</li></ul>`;
+
+  document.getElementById('household-content').innerHTML = html;
+}
+
+// ─── 8. ASCENDING / DESCENDING ───────────────────────────────
+function renderDirection() {
+  const s = moonState;
+  const dir = D.directionData[s.direction];
+  const combo = D.phaseDirectionCombos[s.comboKey] || D.phaseDirectionCombos['waning_descending'];
+  const arrow = s.direction === 'ascending' ? '↑' : '↓';
+
+  let html = `<div class="dir-block">
+    <div class="dir-arrow">${arrow}</div>
+    <div class="dir-text">
+      <div class="dir-name">${dir.name}</div>
+      <div class="dir-meta">${dir.metaphor}</div>
+    </div>
+  </div>`;
+
+  html += `<div class="combo-block">
+    <div class="combo-quality">${combo.quality}</div>
+    <div class="combo-note">${combo.note}</div>
+  </div>`;
+
+  html += `<div class="sub-label">Body effect</div>`;
+  html += `<ul class="rec-list"><li>${dir.bodyEffect}</li></ul>`;
+
+  html += `<div class="sub-label">Best for</div>`;
+  html += `<ul class="rec-list good-list">${dir.bestFor.map(a => `<li>${a}</li>`).join('')}</ul>`;
+
+  html += `<div class="sub-label">Garden</div>`;
+  html += `<ul class="rec-list"><li>${dir.gardenNote}</li></ul>`;
+
+  document.getElementById('direction-content').innerHTML = html;
+}
+
+// ─── 9. BIORHYTHM ─────────────────────────────────────────────
+function loadBiorhythm() {
+  const saved = localStorage.getItem('birthDate');
+  const input = document.getElementById('birth-input');
+  if (saved) { input.value = saved; calcAndRenderBio(saved); }
+  input.addEventListener('change', () => {
+    localStorage.setItem('birthDate', input.value);
+    calcAndRenderBio(input.value);
+  });
+}
+
+function calcBiorhythm(birthDateStr) {
+  const birth = new Date(birthDateStr);
+  const ms    = selectedDate - birth;
+  if (ms < 0) return null;
+  const totalDays = Math.floor(ms / 86400000);
+  const cycles = D.biorhythm.cycles;
+  const calc = (period) => {
+    const val = Math.sin(2 * Math.PI * totalDays / period) * 100;
+    const isCritical = Math.abs(val) < 12;
+    const phase = isCritical ? 'critical' : val > 0 ? 'high' : 'low';
+    return { val, phase };
+  };
+  return {
+    physical:  calc(cycles.physical),
+    emotional: calc(cycles.emotional),
+    mental:    calc(cycles.mental),
+    totalDays,
+  };
+}
+
+function calcAndRenderBio(birthDateStr) {
+  if (!birthDateStr || !D) return;
+  const bio = calcBiorhythm(birthDateStr);
+  if (!bio) return;
+  drawBioChart(birthDateStr);
+  renderBioStatus(bio);
+}
+
+function drawBioChart(birthDateStr) {
+  const canvas = document.getElementById('bio-chart');
+  const dpr = window.devicePixelRatio || 1;
+  const cssW = canvas.parentElement ? canvas.parentElement.clientWidth || 800 : 800;
+  canvas.width  = cssW * dpr;
+  canvas.height = 320;
+  canvas.style.height = '160px';
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const birth = new Date(birthDateStr);
+  const todayDays = Math.floor((selectedDate.getTime() - birth) / 86400000);
+  const days = 28, halfDays = 14;
+  const dayW = W / days;
+  const midY = H / 2;
+  const amp  = midY * 0.82;
+  const cycles = D.biorhythm.cycles;
+  const colors = D.biorhythm.colors;
+
+  // Grid
+  ctx.strokeStyle = 'rgba(184,200,224,0.06)';
+  ctx.lineWidth = 1;
+  for (let d = 0; d <= days; d++) {
+    ctx.beginPath(); ctx.moveTo(d * dayW, 0); ctx.lineTo(d * dayW, H); ctx.stroke();
+  }
+  // Midline
+  ctx.strokeStyle = 'rgba(184,200,224,0.15)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, midY); ctx.lineTo(W, midY); ctx.stroke();
+
+  // Today line
+  ctx.strokeStyle = 'rgba(242,201,76,0.35)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([4,4]);
+  ctx.beginPath(); ctx.moveTo(halfDays * dayW, 0); ctx.lineTo(halfDays * dayW, H); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Draw three rhythms
+  [
+    { name: 'physical',  period: cycles.physical,  color: colors.physical },
+    { name: 'emotional', period: cycles.emotional, color: colors.emotional },
+    { name: 'mental',    period: cycles.mental,    color: colors.mental },
+  ].forEach(({ period, color }) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = dpr > 1 ? 2.5 : 2;
+    ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    for (let d = 0; d <= days; d++) {
+      const dayN = todayDays - halfDays + d;
+      const val  = Math.sin(2 * Math.PI * dayN / period);
+      const x = d * dayW;
+      const y = midY - val * amp;
+      d === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  });
+  ctx.globalAlpha = 1;
+
+  // Labels
+  ctx.font = `${10 * dpr}px Inter`;
+  ctx.fillStyle = 'rgba(184,200,224,0.5)';
+  ctx.fillText('Today', halfDays * dayW + 4, 14 * dpr);
+
+  // Legend
+  const labels = [
+    { label: 'Physical (23d)',  color: colors.physical,  x: 8 },
+    { label: 'Emotional (28d)', color: colors.emotional, x: W/3 },
+    { label: 'Mental (33d)',    color: colors.mental,    x: 2*W/3 },
+  ];
+  labels.forEach(l => {
+    ctx.fillStyle = l.color;
+    ctx.fillRect(l.x, H - 16 * dpr, 20, 3 * dpr);
+    ctx.fillStyle = 'rgba(184,200,224,0.6)';
+    ctx.fillText(l.label, l.x + 24, H - 7 * dpr);
+  });
+}
+
+function renderBioStatus(bio) {
+  const phases = D.biorhythm.phases;
+  const apps   = D.biorhythm.applications;
+  const colors = D.biorhythm.colors;
+  const row = document.getElementById('bio-status-row');
+  const tip = document.getElementById('bio-tip');
+
+  const rhythms = [
+    { key: 'physical',  label: 'Physical',  data: bio.physical },
+    { key: 'emotional', label: 'Emotional', data: bio.emotional },
+    { key: 'mental',    label: 'Mental',    data: bio.mental },
+  ];
+
+  row.innerHTML = rhythms.map(r => {
+    const ph = phases[r.data.phase];
+    const colorMap = { high: '#40B070', low: '#5E6E88', critical: '#E84040' };
+    const col = colorMap[r.data.phase];
+    return `<div class="bio-status">
+      <div class="bio-status-name" style="color:${colors[r.key]}">${r.label}</div>
+      <div class="bio-status-label" style="background:${col}22; color:${col}; border:1px solid ${col}44">${ph.label}</div>
+      <div class="bio-status-val">${r.data.val.toFixed(0)}%</div>
+    </div>`;
+  }).join('');
+
+  const allCritical = rhythms.every(r => r.data.phase === 'critical');
+  if (allCritical) {
+    tip.innerHTML = `<span style="color:var(--danger)">⚠ Triple Critical Day — extra care and mindfulness. Avoid high-stakes decisions, physical risks, and confrontations today.</span>`;
+  } else {
+    const dominant = rhythms.filter(r => r.data.phase !== 'low').map(r => {
+      const a = apps[r.key];
+      return r.data.phase === 'critical' ? `<em>${r.label} critical: ${a.critical}</em>` : `${r.label} high: ${a.high}`;
+    });
+    tip.textContent = dominant.length ? dominant.join(' · ') : 'All rhythms in low phase — rest, recover, and conserve energy.';
+  }
+}
+
+// ─── 10. NUTRITION ────────────────────────────────────────────
+function renderNutrition() {
+  const s = moonState;
+  const nd = D.nutritionData;
+  const phaseRec  = nd.phase[s.phase];
+  const elementRec = nd.element[s.element];
+
+  let html = `<div class="info-block"><div class="info-block-title">Today's body mode — ${phaseRec.bodyMode}</div><div class="info-block-body">${phaseRec.description}</div></div>`;
+
+  html += `<div class="sub-label">Best foods now</div>`;
+  html += `<div class="food-chips">${phaseRec.bestFoods.map(f => `<span class="food-chip">${f}</span>`).join('')}</div>`;
+
+  html += `<div class="warning-banner" style="margin-bottom:0.5rem"><span>ℹ</span><span>${phaseRec.caution}</span></div>`;
+
+  html += `<div class="sub-label">Element nutrition (${D.zodiac[s.signKey].name} — ${elementRec.enhanced})</div>`;
+  html += `<div class="info-block"><div class="info-block-title">${elementRec.tip}</div>`;
+  html += `<div class="food-chips" style="margin-top:0.4rem">${elementRec.bestFoods.map(f => `<span class="food-chip">${f}</span>`).join('')}</div></div>`;
+
+  // Herb gathering
+  const goodHerbs = nd.herbGathering.filter(h => {
+    const signNames = h.sign.toLowerCase();
+    return signNames.includes(D.zodiac[s.signKey].name.toLowerCase()) ||
+           signNames.includes(s.signKey);
+  });
+  if (goodHerbs.length) {
+    html += `<div class="sub-label">Herb gathering today</div>`;
+    html += `<ul class="rec-list good-list">${goodHerbs.map(h => `<li><strong style="color:var(--silver)">${h.herb}:</strong> gather ${h.part}</li>`).join('')}</ul>`;
+  }
+
+  html += `<div class="sub-label">Separation diet</div>`;
+  html += `<ul class="rec-list"><li>${nd.separationDiet.principle}</li>`;
+  if (s.phase === 'waning') html += `<li style="color:var(--good)">Waning moon — ideal phase to follow the separation diet</li>`;
+  html += `</ul>`;
+
+  document.getElementById('nutrition-content').innerHTML = html;
+}
+
+// ─── 11. WEEKLY PREVIEW ──────────────────────────────────────
+function renderWeekPreview() {
+  const PHASE_EMOJI  = { new: '🌑', waxing: '🌒', full: '🌕', waning: '🌘' };
+  const ELEM_COLOR   = { fire: 'var(--fire)', earth: 'var(--earth)', air: 'var(--air)', water: 'var(--water)' };
+  const DAY_NAMES    = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+  const today = new Date(selectedDate);
+  today.setHours(12, 0, 0, 0);
+  const actualToday = isToday(selectedDate);
+
+  let html = '<div class="week-row">';
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(today);
+    d.setDate(today.getDate() + i);
+    const s  = calcMoonState(d);
+    const pd = D.moonPhaseData[s.phase];
+    const zd = D.zodiac[s.signKey];
+    const col  = ELEM_COLOR[s.element];
+    const isToday = i === 0;
+    const dayStr  = DAY_NAMES[d.getDay()];
+    const dateStr = d.getDate() + '.' + (d.getMonth() + 1) + '.';
+
+    html += `<div class="week-day${isToday ? ' today' : ''}">`;
+    if (isToday) html += `<div class="week-today-tag">${actualToday ? 'Today' : 'Selected'}</div>`;
+    html += `<div class="week-day-name">${dayStr}</div>`;
+    html += `<div class="week-day-date">${dateStr}</div>`;
+    html += `<div class="week-day-emoji">${PHASE_EMOJI[s.phase]}</div>`;
+    html += `<div class="week-sign">${zd.symbol} ${zd.name}</div>`;
+    html += `<div class="week-illum"><span class="week-element-dot" style="background:${col}"></span>${Math.round(s.phaseFraction * 100)}%</div>`;
+    html += `<div class="week-phase-label">${pd.name}</div>`;
+    html += `</div>`;
+  }
+  html += '</div>';
+
+  document.getElementById('week-preview-content').innerHTML = html;
+}
+
+// ─── LIVE CLOCK ───────────────────────────────────────────────
+function startClock() {
+  function tick() {
+    const now = new Date();
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (isToday(selectedDate)) {
+      const time = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(now);
+      const date = new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now);
+      const tzLabel = new Intl.DateTimeFormat('en', { timeZone: tz, timeZoneName: 'short' }).format(now).split(' ').pop();
+      document.getElementById('live-time').textContent = time;
+      document.getElementById('live-date').textContent = date;
+      document.getElementById('live-tz').textContent   = tzLabel;
+    } else {
+      const date = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(selectedDate);
+      document.getElementById('live-time').textContent = '';
+      document.getElementById('live-date').textContent = date;
+      document.getElementById('live-tz').textContent   = 'Historical view';
+    }
+  }
+  tick();
+  setInterval(tick, 1000);
+}
+</script>
+</body>
+</html>
